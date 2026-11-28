@@ -4,9 +4,12 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api";
-import { AuditLog, Team, ServiceEntity, ResourceEntity } from "@/lib/types";
+import { changeApi, accessRequestApi } from "@/infrastructure/api/phase2";
+import { AuditLog, Team, ServiceEntity, ResourceEntity, ChangeRequest, AccessRequest } from "@/lib/types";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { RiskBadge, ChangeStatusBadge } from "@/features/changes/RiskBadge";
+import { LeaseCountdownBadge } from "@/features/access/LeaseCountdownBadge";
 import {
   Table,
   TableHeader,
@@ -24,6 +27,8 @@ import {
   FileText,
   ShieldCheck,
   CheckCircle2,
+  GitPullRequest,
+  Clock,
 } from "lucide-react";
 
 export default function DashboardPage() {
@@ -31,6 +36,8 @@ export default function DashboardPage() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [services, setServices] = useState<ServiceEntity[]>([]);
   const [resources, setResources] = useState<ResourceEntity[]>([]);
+  const [pendingChanges, setPendingChanges] = useState<ChangeRequest[]>([]);
+  const [activeLeases, setActiveLeases] = useState<AccessRequest[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -52,17 +59,23 @@ export default function DashboardPage() {
         }
 
         if (currentProject?.id) {
-          const [servicesData, resourcesData] = await Promise.all([
+          const [servicesData, resourcesData, changesData, leasesData] = await Promise.all([
             apiFetch<ServiceEntity[]>(`/projects/${currentProject.id}/services`).catch(() => []),
             apiFetch<ResourceEntity[]>(`/projects/${currentProject.id}/resources`).catch(() => []),
+            changeApi.list(currentProject.id, { status: "PENDING_APPROVAL" }).catch(() => []),
+            accessRequestApi.list(currentProject.id, { status: "ACTIVE" }).catch(() => []),
           ]);
           if (mounted) {
             setServices(Array.isArray(servicesData) ? servicesData : []);
             setResources(Array.isArray(resourcesData) ? resourcesData : []);
+            setPendingChanges(Array.isArray(changesData) ? changesData : []);
+            setActiveLeases(Array.isArray(leasesData) ? leasesData : []);
           }
         } else if (mounted) {
           setServices([]);
           setResources([]);
+          setPendingChanges([]);
+          setActiveLeases([]);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -294,6 +307,104 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {currentProject && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="rounded-3xl overflow-hidden">
+            <CardHeader className="p-6 pb-4 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                  <GitPullRequest className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
+                  <span>Pending Change Approvals</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  Governed changes awaiting peer sign-off
+                </CardDescription>
+              </div>
+              <Link
+                href={`/projects/${currentProject.id}/changes`}
+                className="text-xs font-semibold text-zinc-900 dark:text-white hover:underline inline-flex items-center gap-1"
+              >
+                <span>Queue</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </CardHeader>
+            <CardContent className="p-6 pt-0 space-y-2.5">
+              {pendingChanges.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
+                  No change requests waiting for approval.
+                </div>
+              ) : (
+                pendingChanges.slice(0, 4).map((cr) => (
+                  <Link
+                    key={cr.id}
+                    href={`/projects/${currentProject.id}/changes/${cr.id}`}
+                    className="flex items-center justify-between p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors"
+                  >
+                    <div className="min-w-0 pr-3">
+                      <div className="text-xs font-semibold text-zinc-900 dark:text-white truncate">
+                        {cr.title}
+                      </div>
+                      <div className="text-[11px] font-mono text-zinc-500 mt-0.5">
+                        {cr.target_type} &bull; Required {cr.required_approvals} approval(s)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <RiskBadge level={cr.risk_level} />
+                      <ChangeStatusBadge status={cr.status} />
+                    </div>
+                  </Link>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-3xl overflow-hidden">
+            <CardHeader className="p-6 pb-4 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
+                  <span>Active Temporary Leases</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  Time-boxed RBAC elevations expiring automatically
+                </CardDescription>
+              </div>
+              <Link
+                href={`/projects/${currentProject.id}/access/requests`}
+                className="text-xs font-semibold text-zinc-900 dark:text-white hover:underline inline-flex items-center gap-1"
+              >
+                <span>Manage</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </CardHeader>
+            <CardContent className="p-6 pt-0 space-y-2.5">
+              {activeLeases.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
+                  No active temporary access leases.
+                </div>
+              ) : (
+                activeLeases.slice(0, 4).map((lease) => (
+                  <div
+                    key={lease.id}
+                    className="flex items-center justify-between p-3 rounded-2xl border border-zinc-200 dark:border-zinc-800"
+                  >
+                    <div className="min-w-0 pr-3">
+                      <div className="text-xs font-semibold text-zinc-900 dark:text-white truncate">
+                        {lease.requested_role} on {lease.scope_type}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 truncate mt-0.5">
+                        {lease.reason}
+                      </div>
+                    </div>
+                    <LeaseCountdownBadge expiresAt={lease.expires_at} />
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <Card className="rounded-3xl overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between p-6 pb-4">

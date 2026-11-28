@@ -6,9 +6,18 @@ export interface ApiProblemError {
   type?: string;
   title: string;
   status: number;
+  code?: string;
   detail: string;
   fields?: ProblemFieldErrors;
   request_id?: string;
+}
+
+export function isSeparationOfDutiesError(error: unknown): boolean {
+  return (
+    isApiProblemError(error) &&
+    (error.code === "SEPARATION_OF_DUTIES" ||
+      (error.status === 403 && error.detail.toLowerCase().includes("separation of duties")))
+  );
 }
 
 export function isApiProblemError(error: unknown): error is ApiProblemError {

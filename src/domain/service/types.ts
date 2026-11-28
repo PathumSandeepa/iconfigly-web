@@ -63,6 +63,9 @@ export interface ServiceContextView {
     actor_id: string;
     timestamp: string;
   } | null;
+  active_config_version?: number;
+  secret_ref_count?: number;
+  pending_changes_count?: number;
 }
 
 export interface CreateServiceCommand {

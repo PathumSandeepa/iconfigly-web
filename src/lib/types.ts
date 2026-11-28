@@ -10,4 +10,8 @@ export * from "@/domain/access/types";
 export * from "@/domain/audit/types";
 export * from "@/domain/token/types";
 export * from "@/domain/topology/types";
+export * from "@/domain/configitem/types";
+export * from "@/domain/secretref/types";
+export * from "@/domain/change/types";
+export * from "@/domain/notification/types";
 export * from "@/domain/shared/error";

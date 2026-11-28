@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState, use } from "react";
+import Link from "next/link";
 import { apiFetch, ApiError } from "@/lib/api";
+import { LeaseCountdownBadge } from "@/features/access/LeaseCountdownBadge";
 import {
   RoleBinding,
   EffectivePermission,
@@ -26,7 +28,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { ShieldCheck, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ShieldCheck, Plus, RefreshCw, Trash2, Clock } from "lucide-react";
 
 export default function AccessPage({
   params,
@@ -233,16 +235,24 @@ export default function AccessPage({
           </div>
 
           {activeTab === "BINDINGS" && (
-            <Button
-              onClick={() => {
-                setActionError(null);
-                setShowGrantModal(true);
-              }}
-              className="gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Grant Role</span>
-            </Button>
+            <>
+              <Link href={`/projects/${projectId}/access/requests`}>
+                <Button variant="outline" className="gap-1.5">
+                  <Clock className="w-4 h-4" />
+                  <span>Temporary Access</span>
+                </Button>
+              </Link>
+              <Button
+                onClick={() => {
+                  setActionError(null);
+                  setShowGrantModal(true);
+                }}
+                className="gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Grant Role</span>
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -292,7 +302,7 @@ export default function AccessPage({
                           {b.scope_type}
                         </TableCell>
                         <TableCell className="text-zinc-500 text-[11px] font-mono">
-                          {b.expires_at ? new Date(b.expires_at).toLocaleDateString() : "Never"}
+                          {b.expires_at ? <LeaseCountdownBadge expiresAt={b.expires_at} /> : "Never"}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button

@@ -15,6 +15,10 @@ import {
   ShieldCheck,
   FileText,
   KeyRound,
+  SlidersHorizontal,
+  GitPullRequest,
+  Clock,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -36,11 +40,15 @@ export function Sidebar() {
         { label: "Microservices", href: `/projects/${projId}/services`, icon: Cpu },
         { label: "Infrastructure", href: `/projects/${projId}/resources`, icon: Database },
         { label: "Topology Graph", href: `/projects/${projId}/graph`, icon: Network },
+        { label: "Configs & Diff", href: `/projects/${projId}/configs`, icon: SlidersHorizontal },
+        { label: "Change Requests", href: `/projects/${projId}/changes`, icon: GitPullRequest },
         { label: "Access Control", href: `/projects/${projId}/access`, icon: ShieldCheck },
+        { label: "Temp Access", href: `/projects/${projId}/access/requests`, icon: Clock },
       ]
     : [];
 
   const platformLinks = [
+    { label: "Notifications", href: "/notifications", icon: Bell },
     { label: "Audit Logs", href: "/audit", icon: FileText },
     { label: "API Tokens", href: "/settings/tokens", icon: KeyRound },
   ];
