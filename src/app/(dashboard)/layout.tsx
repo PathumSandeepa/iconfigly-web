@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { Navbar } from "@/components/Navbar";
 import { Sidebar } from "@/components/Sidebar";
+import { FirstLoginTooltips } from "@/components/onboarding/FirstLoginTooltips";
+import { FirstLoginTooltips } from "@/components/onboarding/FirstLoginTooltips";
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const { actor, isLoading } = useAuth();
@@ -38,6 +40,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         <Sidebar />
         <main className="flex-1 p-8 overflow-y-auto">{children}</main>
       </div>
+      <FirstLoginTooltips userId={actor.id} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useTheme } from "@/lib/theme-context";
 import { Button } from "@/components/ui/button";
 import { Sun, Moon, Laptop } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 
 interface ThemeToggleProps {
   className?: string;
@@ -66,22 +67,23 @@ export function ThemeToggle({ className, variant = "icon" }: ThemeToggleProps) {
   }
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={toggleTheme}
-      className={cn(
-        "h-9 w-9 p-0 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer shadow-xs",
-        className
-      )}
-      title={resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      aria-label="Toggle Theme"
-    >
-      {resolvedTheme === "dark" ? (
-        <Sun className="w-4 h-4 text-amber-400" />
-      ) : (
-        <Moon className="w-4 h-4 text-zinc-700" />
-      )}
-    </Button>
+    <Tooltip content={resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={toggleTheme}
+        className={cn(
+          "h-9 w-9 p-0 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer shadow-xs",
+          className
+        )}
+        aria-label="Toggle Theme"
+      >
+        {resolvedTheme === "dark" ? (
+          <Sun className="w-4 h-4 text-amber-400" />
+        ) : (
+          <Moon className="w-4 h-4 text-zinc-700" />
+        )}
+      </Button>
+    </Tooltip>
   );
 }
