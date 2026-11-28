@@ -6,6 +6,7 @@ import { notificationApi } from "@/infrastructure/api/phase2";
 import { InAppNotification } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Bell, CheckCheck, ExternalLink, AlertTriangle, Info, ShieldAlert } from "lucide-react";
 
 export function NotificationBell() {
@@ -84,16 +85,20 @@ export function NotificationBell() {
 
   return (
     <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        aria-label="Notifications"
-        onClick={() => {
-          const next = !open;
-          setOpen(next);
-          if (next) void loadInbox();
-        }}
-        className="relative w-9 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+      <Tooltip
+        content="View unread alerts for change approvals, secret rotations, and access leases."
+        disabled={open}
       >
+        <button
+          type="button"
+          aria-label="Notifications"
+          onClick={() => {
+            const next = !open;
+            setOpen(next);
+            if (next) void loadInbox();
+          }}
+          className="relative w-9 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+        >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
           <span
@@ -103,7 +108,8 @@ export function NotificationBell() {
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
-      </button>
+        </button>
+      </Tooltip>
 
       {open && (
         <div className="absolute right-0 mt-2 w-96 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl z-50 overflow-hidden">

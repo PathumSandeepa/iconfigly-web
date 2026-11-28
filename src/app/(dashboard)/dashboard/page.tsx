@@ -213,9 +213,10 @@ export default function DashboardPage() {
         <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono mb-4">
           Quick Actions
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-tour="quick-actions">
           <Link
             href="/teams"
+            title="Create engineering teams, assign team leads, and manage squad membership."
             className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors flex items-center justify-between group"
           >
             <div className="flex items-center gap-3">
@@ -240,6 +241,7 @@ export default function DashboardPage() {
             <>
               <Link
                 href={`/projects/${currentProject.id}/services`}
+                title="Register a new microservice and attach team ownership and environment context."
                 className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors flex items-center justify-between group"
               >
                 <div className="flex items-center gap-3">
@@ -262,6 +264,7 @@ export default function DashboardPage() {
 
               <Link
                 href={`/projects/${currentProject.id}/resources`}
+                title="Provision databases, caches, queues, or external APIs per environment."
                 className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors flex items-center justify-between group"
               >
                 <div className="flex items-center gap-3">
@@ -284,6 +287,7 @@ export default function DashboardPage() {
 
               <Link
                 href={`/projects/${currentProject.id}/access`}
+                title="Grant scoped RBAC permissions and check who has access to any resource."
                 className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors flex items-center justify-between group"
               >
                 <div className="flex items-center gap-3">

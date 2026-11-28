@@ -41,6 +41,35 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
     }
 
+    const healthRes = await page.request.get("/api/health");
+    expect(healthRes.ok()).toBeTruthy();
+    const healthJson = (await healthRes.json()) as { status?: string; version?: string };
+    expect(healthJson.status).toBe("ok");
+    expect(healthJson.version).toBeTruthy();
+    expect(healthJson.version).not.toBe("0.1.0");
+    await expect(page.locator("aside")).toContainText(`iconfigly v${healthJson.version}`);
+    await expect(page.locator("aside")).toContainText("online");
+
+    const iconRes = await page.request.get("/icon.svg?v=2");
+    expect(iconRes.ok()).toBeTruthy();
+    expect(await iconRes.text()).toContain("#5b1ee6");
+
+    const tour = page.locator('[data-testid="first-login-tour"]');
+    await expect(tour).toBeVisible({ timeout: 5000 });
+    await expect(tour).toContainText("Project Switcher");
+    await tour.locator('button:has-text("Next")').click();
+    await expect(tour).toContainText("Control Plane Navigation");
+    await tour.locator('button:has-text("Skip tour")').click();
+    await expect(tour).toBeHidden();
+
+    await page.locator('[data-tour="tour-help"]').click();
+    await expect(tour).toBeVisible();
+    await tour.locator('button:has-text("Skip tour")').click();
+    await expect(tour).toBeHidden();
+
+    await page.locator("aside nav a", { hasText: "Teams" }).first().hover();
+    await expect(page.locator('[role="tooltip"]').first()).toContainText("Organize engineering teams");
+
     const meRes = await page.request.get("/api/v1/auth/me");
     const meData = (await meRes.json()).data;
     const csrf = meData.csrf_token as string;

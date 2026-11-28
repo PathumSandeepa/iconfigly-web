@@ -13,7 +13,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { LogOut, Plus, Shield, User, AlertTriangle } from "lucide-react";
+import { Tooltip } from "@/components/ui/tooltip";
+import { LogOut, Plus, Shield, User, AlertTriangle, HelpCircle } from "lucide-react";
 
 export function Navbar() {
   const { actor, projects, currentProject, setCurrentProject, refreshProjects, logout } = useAuth();
@@ -86,9 +87,22 @@ export function Navbar() {
       <header className="h-16 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-6 flex items-center justify-between sticky top-0 z-40 transition-colors">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 dark:bg-zinc-100 flex items-center justify-center text-white dark:text-zinc-900 font-bold text-sm shadow-xs">
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z" />
+            <div className="w-8 h-8 rounded-xl bg-[#5b1ee6] flex items-center justify-center shadow-xs">
+              <svg className="w-5 h-5" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path
+                  d="M16 6.5L24.5 11.25V20.75L16 25.5L7.5 20.75V11.25L16 6.5Z"
+                  stroke="#ffffff"
+                  strokeOpacity="0.92"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M16 6.5V16M24.5 20.75L16 16M7.5 20.75L16 16"
+                  stroke="#c4b5fd"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <circle cx="16" cy="16" r="3" fill="#b8f400" />
               </svg>
             </div>
             <div className="flex flex-col">
@@ -103,70 +117,94 @@ export function Navbar() {
 
           <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" data-tour="project-switcher">
             <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Project:</span>
             {projects.length > 0 ? (
-              <div className="relative">
-                <Select
-                  value={currentProject?.id || ""}
-                  onChange={(e) => {
-                    if (e.target.value === "new") {
-                      setShowNewProjectModal(true);
-                    } else {
-                      const found = projects.find((p) => p.id === e.target.value);
-                      if (found) setCurrentProject(found);
-                    }
-                  }}
-                  className="w-48 bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-xs font-medium"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                  <option value="new">+ Create Project...</option>
-                </Select>
-              </div>
+              <Tooltip content="Switch active project or select '+ Create Project...' to add one.">
+                <div className="relative">
+                  <Select
+                    value={currentProject?.id || ""}
+                    onChange={(e) => {
+                      if (e.target.value === "new") {
+                        setShowNewProjectModal(true);
+                      } else {
+                        const found = projects.find((p) => p.id === e.target.value);
+                        if (found) setCurrentProject(found);
+                      }
+                    }}
+                    className="w-48 bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+                  >
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                    <option value="new">+ Create Project...</option>
+                  </Select>
+                </div>
+              </Tooltip>
             ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowNewProjectModal(true)}
-                className="gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Create First Project</span>
-              </Button>
+              <Tooltip content="Create your first project workspace with DEV, QA, UAT, and PROD environments.">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowNewProjectModal(true)}
+                  className="gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Create First Project</span>
+                </Button>
+              </Tooltip>
             )}
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <NotificationBell />
-          <ThemeToggle />
-
-          <div className="flex items-center gap-2.5 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 rounded-xl">
-            <div className="w-6 h-6 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-[10px] flex items-center justify-center font-mono">
-              {userInitials || <User className="w-3 h-3" />}
-            </div>
-            <span className="text-xs text-zinc-800 dark:text-zinc-200 font-medium">{actor?.email}</span>
-            {actor?.is_super_admin && (
-              <Badge variant="warning" className="flex items-center gap-1 text-[9px]">
-                <Shield className="w-2.5 h-2.5" />
-                <span>Super Admin</span>
-              </Badge>
-            )}
+          <Tooltip content="Interactive guide: see what each button does.">
+            <button
+              type="button"
+              data-tour="tour-help"
+              aria-label="Button Guide"
+              onClick={() => window.dispatchEvent(new CustomEvent("iconfigly:start-tour"))}
+              className="w-9 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          </Tooltip>
+          <div data-tour="notifications">
+            <NotificationBell />
+          </div>
+          <div data-tour="theme-toggle">
+            <ThemeToggle />
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowSignOutConfirm(true)}
-            className="gap-1.5 text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </Button>
+          <Tooltip content="Signed-in account and organization privilege badge.">
+            <div className="flex items-center gap-2.5 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 rounded-xl">
+              <div className="w-6 h-6 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-[10px] flex items-center justify-center font-mono">
+                {userInitials || <User className="w-3 h-3" />}
+              </div>
+              <span className="text-xs text-zinc-800 dark:text-zinc-200 font-medium">{actor?.email}</span>
+              {actor?.is_super_admin && (
+                <Badge variant="warning" className="flex items-center gap-1 text-[9px]">
+                  <Shield className="w-2.5 h-2.5" />
+                  <span>Super Admin</span>
+                </Badge>
+              )}
+            </div>
+          </Tooltip>
+
+          <Tooltip content="Sign out and end your authenticated browser session.">
+            <Button
+              variant="outline"
+              size="sm"
+              data-tour="sign-out"
+              onClick={() => setShowSignOutConfirm(true)}
+              className="gap-1.5 text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </Button>
+          </Tooltip>
         </div>
       </header>
 

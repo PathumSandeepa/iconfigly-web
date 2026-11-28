@@ -18,9 +18,9 @@ export const metadata: Metadata = {
   title: "iconfigly — Developer Control Plane",
   description: "Next-generation developer platform for microservices, infrastructure catalogs, scoped RBAC, and cryptographic audit trails.",
   icons: {
-    icon: "/icon.svg",
-    shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    icon: "/icon.svg?v=2",
+    shortcut: "/icon.svg?v=2",
+    apple: "/icon.svg?v=2",
   },
 };
 
