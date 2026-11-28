@@ -1,30 +1,23 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Access & Notifications E2E", () => {
-  test("executes blast-radius preview, SoD approval, apply, Mailpit delivery, config diff rollback, and temp access lease lifecycle", async ({
+  test("executes complete Section 15.3 centerpiece scenario end-to-end", async ({
     page,
     browser,
   }) => {
     page.on("response", async (res) => {
-      if (res.url().includes("/api/v1/") && res.status() >= 400) {
-        console.log(
-          "API ERROR",
-          res.status(),
-          res.url(),
-          "REQ:",
-          res.request().postData(),
-          "RES:",
-          await res.text().catch(() => "")
-        );
+      if (res.url().includes("/api/v1/") && res.status() >= 400 && !res.url().includes("/decisions") && !res.url().includes("/preview-impact")) {
+        console.log("API RESPONSE", res.status(), res.url(), await res.text().catch(() => ""));
       }
     });
+
     const suffix = Date.now().toString(36);
     const aliceEmail = `alice.${suffix}@acme.local`;
     const bobEmail = `bob.${suffix}@acme.local`;
     const charlieEmail = `charlie.${suffix}@acme.local`;
     const pass = "StrongPass123!";
 
-    // Check initial platform setup status; initialize if fresh DB, otherwise login as Alice or create users via API
+    // Step 1: Verify platform & authenticate as Alice
     const statusRes = await page.request.get("/api/v1/setup/status");
     const statusJson = await statusRes.json();
     const initialized = statusJson.data?.initialized ?? false;
@@ -48,7 +41,6 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
     }
 
-    // Grab CSRF token & create peer users + project topology using authenticated browser session
     const meRes = await page.request.get("/api/v1/auth/me");
     const meData = (await meRes.json()).data;
     const csrf = meData.csrf_token as string;
@@ -63,22 +55,29 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       return (await r.json()).data as { id: string; email: string };
     };
 
-    const bob = await createUser(bobEmail, "Bob Approver", true);
-    const charlie = await createUser(charlieEmail, "Charlie Viewer", false);
+    const bob = await createUser(bobEmail, "Bob Payments Lead", true);
+    const charlie = await createUser(charlieEmail, "Charlie Developer", false);
 
-    // Create teams & project
-    const teamRes = await page.request.post("/api/v1/teams", {
-      headers,
-      data: { name: `Payments ${suffix}`, slug: `payments-${suffix}`, description: "Payments squad" },
-    });
-    expect(teamRes.ok()).toBeTruthy();
-    const paymentsTeam = (await teamRes.json()).data as { id: string };
+    // Step 2: Multi-Service Shared Resource Topology (3 Teams, 4 Services, 3 Direct Bindings, 1 Transitive Caller)
+    const createTeam = async (name: string, slug: string) => {
+      const r = await page.request.post("/api/v1/teams", {
+        headers,
+        data: { name, slug, description: `${name} squad` },
+      });
+      expect(r.ok()).toBeTruthy();
+      return (await r.json()).data as { id: string };
+    };
 
-    // Add Alice (current actor) + Bob + Charlie so notifications reach inbox/Mailpit cleanly
-    await page.request.post(`/api/v1/teams/${paymentsTeam.id}/members`, {
-      headers,
-      data: { user_id: meData.user.id, team_role: "LEAD" },
-    });
+    const paymentsTeam = await createTeam(`Payments Team ${suffix}`, `payments-${suffix}`);
+    const financeTeam = await createTeam(`Finance Team ${suffix}`, `finance-${suffix}`);
+    const storefrontTeam = await createTeam(`Storefront Team ${suffix}`, `storefront-${suffix}`);
+
+    for (const tid of [paymentsTeam.id, financeTeam.id, storefrontTeam.id]) {
+      await page.request.post(`/api/v1/teams/${tid}/members`, {
+        headers,
+        data: { user_id: meData.user.id, team_role: "MEMBER" },
+      });
+    }
     await page.request.post(`/api/v1/teams/${paymentsTeam.id}/members`, {
       headers,
       data: { user_id: bob.id, team_role: "LEAD" },
@@ -86,7 +85,7 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
 
     const projRes = await page.request.post("/api/v1/projects", {
       headers,
-      data: { name: `Core Banking ${suffix}`, slug: `core-${suffix}`, description: "Phase 2 E2E" },
+      data: { name: `Core Banking ${suffix}`, slug: `core-${suffix}`, description: "Section 15.3 E2E" },
     });
     expect(projRes.ok()).toBeTruthy();
     const project = (await projRes.json()).data as { id: string };
@@ -96,13 +95,12 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
     const uatEnv = envs.find((e) => e.slug === "uat") || envs[0];
     const prodEnv = envs.find((e) => e.slug === "prod") || envs[envs.length - 1];
 
-    // Ensure UAT requires 1 approval for Separation-of-Duties verification
+    // Enforce 1 approval in UAT so Separation of Duties applies cleanly
     await page.request.patch(`/api/v1/projects/${project.id}/environments/${uatEnv.id}`, {
       headers,
       data: { required_approvals: 1 },
     });
 
-    // Provision resource + bind service + dependency chain
     const resCreate = await page.request.post(`/api/v1/projects/${project.id}/resources`, {
       headers,
       data: {
@@ -115,32 +113,48 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       },
     });
     expect(resCreate.ok()).toBeTruthy();
-    const resource = (await resCreate.json()).data as { id: string };
+    const paymentsDb = (await resCreate.json()).data as { id: string };
 
-    const svc1Res = await page.request.post(`/api/v1/projects/${project.id}/services`, {
-      headers,
-      data: {
-        owner_team_id: paymentsTeam.id,
-        slug: `payment-svc-${suffix}`,
-        name: "Payment Service",
-        description: "Core payments",
-      },
-    });
-    expect(svc1Res.ok()).toBeTruthy();
-    const paymentSvc = (await svc1Res.json()).data as { id: string; slug: string };
+    const createSvc = async (teamId: string, slug: string, name: string) => {
+      const r = await page.request.post(`/api/v1/projects/${project.id}/services`, {
+        headers,
+        data: { owner_team_id: teamId, slug, name, description: name },
+      });
+      expect(r.ok()).toBeTruthy();
+      return (await r.json()).data as { id: string; slug: string };
+    };
 
-    await page.request.post(`/api/v1/projects/${project.id}/bindings`, {
+    const paymentSvc = await createSvc(paymentsTeam.id, `payment-service-${suffix}`, "payment-service");
+    const refundSvc = await createSvc(paymentsTeam.id, `refund-service-${suffix}`, "refund-service");
+    const invoiceSvc = await createSvc(financeTeam.id, `invoice-service-${suffix}`, "invoice-service");
+    const checkoutSvc = await createSvc(storefrontTeam.id, `checkout-service-${suffix}`, "checkout-service");
+
+    for (const svc of [paymentSvc, refundSvc, invoiceSvc]) {
+      const bRes = await page.request.post(`/api/v1/projects/${project.id}/bindings`, {
+        headers,
+        data: {
+          environment_id: uatEnv.id,
+          service_id: svc.id,
+          resource_id: paymentsDb.id,
+          access_mode: "READ_WRITE",
+        },
+      });
+      expect(bRes.ok()).toBeTruthy();
+    }
+
+    const depRes = await page.request.post(`/api/v1/projects/${project.id}/dependencies`, {
       headers,
       data: {
         environment_id: uatEnv.id,
-        service_id: paymentSvc.id,
-        resource_id: resource.id,
-        access_mode: "READ_WRITE",
+        caller_service_id: checkoutSvc.id,
+        callee_service_id: paymentSvc.id,
+        protocol: "HTTP",
       },
     });
+    expect(depRes.ok()).toBeTruthy();
 
-    // Navigate to Resource Detail Page and register a Secret Reference via UI
-    await page.goto(`/projects/${project.id}/resources/${resource.id}`);
+    // Step 3 & Step 4: Register Secret Ref on payments-db -> Preview Blast Radius in Change Wizard
+    await page.goto(`/projects/${project.id}/resources/${paymentsDb.id}`);
     await expect(page.locator("h1")).toContainText("Payments DB");
     await expect(page.getByTestId("blast-radius-card")).toBeVisible();
 
@@ -150,17 +164,21 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
     await page.locator('[role="dialog"] button[type="submit"]').click();
     await expect(page.locator("text=DB_PASSWORD").first()).toBeVisible({ timeout: 10000 });
 
-    // Resolve Secret Ref and reveal ephemeral mock value
     await page.click('button:has-text("Resolve")');
     await expect(page.locator("text=Ephemeral Secret: DB_PASSWORD")).toBeVisible();
     await page.click('button:has-text("Reveal")');
     await expect(page.locator("text=mock_val_")).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Click Rotate Secret -> opens Change Request Wizard with live Blast Radius preview
+    // Step 4 assertion: 3 direct, 1 transitive, 3 affected teams, HIGH RISK (score 50)
     await page.click('a:has-text("Rotate Secret")');
     await expect(page).toHaveURL(/\/changes\/new/);
-    await expect(page.getByTestId("blast-radius-card")).toBeVisible({ timeout: 10000 });
+    const impactCard = page.getByTestId("blast-radius-card");
+    await expect(impactCard).toBeVisible({ timeout: 10000 });
+    await expect(impactCard).toContainText("Directly Affected (3)");
+    await expect(impactCard).toContainText("Transitive Callers (1)");
+    await expect(impactCard).toContainText("Affected Engineering Teams (3)");
+    await expect(impactCard).toContainText("HIGH RISK (65)");
 
     await page.fill("#cr-title", `Rotate Payments DB Secret ${suffix}`);
     await page.fill("#cr-reason", "Quarterly automated credential rotation");
@@ -169,10 +187,20 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       timeout: 15000,
     });
 
-    const changeUrl = page.url();
-    await expect(page.locator("text=Separation of duties requires another authorized approver")).toBeVisible();
+    const rotateChangeUrl = page.url();
+    const rotateChangeId = rotateChangeUrl.split("/").pop()!;
 
-    // Sign in as Bob in isolated browser context to approve (Separation of Duties verification)
+    // Step 5: Verify Separation of Duties blocks Alice self-approval (UI banner + 403 API check)
+    await expect(
+      page.locator("text=Separation of duties requires another authorized approver")
+    ).toBeVisible();
+    const selfApproveRes = await page.request.post(
+      `/api/v1/projects/${project.id}/change-requests/${rotateChangeId}/decisions`,
+      { headers, data: { decision: "APPROVED", comment: "Self approve attempt" } }
+    );
+    expect(selfApproveRes.status()).toBe(403);
+
+    // Log in as Bob to approve CR #1
     const bobCtx = await browser.newContext();
     const bobPage = await bobCtx.newPage();
     await bobPage.goto("/login");
@@ -181,17 +209,24 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
     await bobPage.click('button:has-text("Sign In")');
     await expect(bobPage).toHaveURL(/\/dashboard/, { timeout: 15000 });
 
-    await bobPage.goto(changeUrl);
+    const bobMe = (await (await bobPage.request.get("/api/v1/auth/me")).json()).data;
+    const bobHeaders = {
+      "X-CSRF-Token": bobMe.csrf_token as string,
+      "Content-Type": "application/json",
+    };
+
+    await bobPage.goto(rotateChangeUrl);
     await bobPage.click('button:has-text("Approve")');
     await expect(bobPage.locator("text=APPROVED").first()).toBeVisible({ timeout: 10000 });
-    await bobCtx.close();
 
-    // Alice applies the approved change request
+    // Step 6: Alice applies CR #1 -> Secret version increments v1 -> v2, In-App Inbox & Mailpit receive notifications
     await page.reload();
     await page.click('button:has-text("Apply Change Now")');
     await expect(page.locator("text=APPLIED").first()).toBeVisible({ timeout: 10000 });
 
-    // Verify Mailpit received notification email within worker poll window
+    await page.goto(`/projects/${project.id}/resources/${paymentsDb.id}`);
+    await expect(page.locator("table").locator("text=v2").first()).toBeVisible({ timeout: 10000 });
+
     const mailpitBase = process.env.MAILPIT_URL || "http://127.0.0.1:8025";
     await expect
       .poll(
@@ -209,56 +244,87 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       )
       .toBeGreaterThan(0);
 
-    // Config Change + Diff Viewer verification on Configs Page
-    const cfgCrRes = await page.request.post(`/api/v1/projects/${project.id}/change-requests`, {
-      headers,
-      data: {
-        environment_id: uatEnv.id,
-        target_type: "SERVICE_CONFIG",
-        target_id: paymentSvc.id,
-        title: `Set Payment Retries ${suffix}`,
-        reason: "Configure retry count",
-        proposed_changes: {
-          config_mutations: [
-            { config_key: "PAYMENT_RETRY_COUNT", value_type: "NUMBER", config_value: "3" },
-          ],
-        },
-      },
+    await page.goto("/notifications");
+    await expect(page.locator("h1")).toContainText("Notification Center");
+    await expect(page.locator(`text=Rotate Payments DB Secret ${suffix}`).first()).toBeVisible({
+      timeout: 10000,
     });
-    expect(cfgCrRes.ok()).toBeTruthy();
-    const cfgCr = (await cfgCrRes.json()).data as { id: string };
 
-    // Bob approves & Alice applies config change via API to seed v1 -> then v2
-    const bobAuthCtx = await browser.newContext();
-    const bobAuthPage = await bobAuthCtx.newPage();
-    await bobAuthPage.goto("/login");
-    await bobAuthPage.fill('input[placeholder="you@company.com"]', bobEmail);
-    await bobAuthPage.fill('input[placeholder="••••••••••••"]', pass);
-    await bobAuthPage.click('button:has-text("Sign In")');
-    await expect(bobAuthPage).toHaveURL(/\/dashboard/);
-    const bobMe = (await (await bobAuthPage.request.get("/api/v1/auth/me")).json()).data;
-    const bobHeaders = {
-      "X-CSRF-Token": bobMe.csrf_token as string,
-      "Content-Type": "application/json",
+    // Step 7: Versioned Configs v1 (3) -> v2 (10) -> History / Diff Viewer -> 1-Click Rollback -> v3 (3)
+    const submitApproveAndApplyConfigCR = async (
+      title: string,
+      mutations: Array<{ config_key: string; value_type: string; config_value: string }>
+    ) => {
+      const crRes = await page.request.post(`/api/v1/projects/${project.id}/change-requests`, {
+        headers,
+        data: {
+          environment_id: uatEnv.id,
+          target_type: "SERVICE_CONFIG",
+          target_id: paymentSvc.id,
+          title,
+          reason: title,
+          proposed_changes: { config_mutations: mutations },
+        },
+      });
+      expect(crRes.ok()).toBeTruthy();
+      const cr = (await crRes.json()).data as { id: string };
+      const decRes = await bobPage.request.post(
+        `/api/v1/projects/${project.id}/change-requests/${cr.id}/decisions`,
+        { headers: bobHeaders, data: { decision: "APPROVED", comment: "Approved" } }
+      );
+      expect(decRes.ok()).toBeTruthy();
+      const appRes = await page.request.post(
+        `/api/v1/projects/${project.id}/change-requests/${cr.id}/apply`,
+        { headers }
+      );
+      expect(appRes.ok()).toBeTruthy();
     };
 
-    await bobAuthPage.request.post(
-      `/api/v1/projects/${project.id}/change-requests/${cfgCr.id}/decisions`,
-      { headers: bobHeaders, data: { decision: "APPROVED", comment: "LGTM" } }
-    );
-    await page.request.post(`/api/v1/projects/${project.id}/change-requests/${cfgCr.id}/apply`, {
-      headers,
-    });
-    await bobAuthCtx.close();
+    await submitApproveAndApplyConfigCR(`Init Configs ${suffix}`, [
+      { config_key: "LOG_LEVEL", value_type: "STRING", config_value: "info" },
+      { config_key: "PAYMENT_RETRY_COUNT", value_type: "NUMBER", config_value: "3" },
+    ]);
+    await submitApproveAndApplyConfigCR(`Bump Retry Count ${suffix}`, [
+      { config_key: "PAYMENT_RETRY_COUNT", value_type: "NUMBER", config_value: "10" },
+    ]);
 
+    // Enriched Service Context check (active_config_version == 2 in UAT)
+    await page.goto(`/projects/${project.id}/services/${paymentSvc.slug}`);
+    await page.locator('button:has-text("User Acceptance Testing")').first().click();
+    await expect(page.locator("text=Config v2").first()).toBeVisible({ timeout: 10000 });
+
+    // Config Diff & 1-Click Rollback via UI
     await page.goto(`/projects/${project.id}/configs`);
+    await page.selectOption("#config-service-select", paymentSvc.id);
     await page.selectOption("#config-env-select", uatEnv.id);
     await expect(page.locator("text=PAYMENT_RETRY_COUNT").first()).toBeVisible({ timeout: 10000 });
-    await page.click('button:has-text("History / Diff")');
+    await page
+      .locator('tr:has-text("PAYMENT_RETRY_COUNT") button:has-text("History / Diff")')
+      .click();
     await expect(page.locator("text=Version Diff: PAYMENT_RETRY_COUNT")).toBeVisible();
-    await page.click('button:has-text("Close")');
+    await page.click('button:has-text("Rollback to v1")');
 
-    // Grant Charlie VIEWER at PROJECT scope (no DEVELOPER/write privilege in PROD), then Charlie requests temporary DEVELOPER elevation on PROD
+    await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/changes/[0-9a-f-]+`), {
+      timeout: 10000,
+    });
+    const rollbackUrl = page.url();
+    await bobPage.goto(rollbackUrl);
+    await bobPage.click('button:has-text("Approve")');
+    await expect(bobPage.locator("text=APPROVED").first()).toBeVisible({ timeout: 10000 });
+    await bobCtx.close();
+
+    await page.reload();
+    await page.click('button:has-text("Apply Change Now")');
+    await expect(page.locator("text=APPLIED").first()).toBeVisible({ timeout: 10000 });
+
+    await page.goto(`/projects/${project.id}/configs`);
+    await page.selectOption("#config-service-select", paymentSvc.id);
+    await page.selectOption("#config-env-select", uatEnv.id);
+    const retryRow = page.locator('tr:has-text("PAYMENT_RETRY_COUNT")');
+    await expect(retryRow).toContainText("v3");
+    await expect(retryRow).toContainText("3");
+
+    // Step 8: Time-Boxed Temporary Access Lease (403 -> Request 15m -> Approve -> 200 & Countdown -> Revoke -> 403 + Audit)
     await page.request.post(`/api/v1/projects/${project.id}/access/bindings`, {
       headers,
       data: {
@@ -270,7 +336,6 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
       },
     });
 
-    // Temporary Access Request lifecycle (Charlie requests -> Alice approves -> live countdown -> revoke)
     const charlieCtx = await browser.newContext();
     const charliePage = await charlieCtx.newPage();
     await charliePage.goto("/login");
@@ -279,29 +344,93 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
     await charliePage.click('button:has-text("Sign In")');
     await expect(charliePage).toHaveURL(/\/dashboard/);
 
+    const charlieMe = (await (await charliePage.request.get("/api/v1/auth/me")).json()).data;
+    const charlieHeaders = {
+      "X-CSRF-Token": charlieMe.csrf_token as string,
+      "Content-Type": "application/json",
+    };
+
+    // Before elevation: Charlie cannot submit/preview a config change in PROD (403)
+    const preElevateRes = await charliePage.request.post(
+      `/api/v1/projects/${project.id}/change-requests/preview-impact`,
+      {
+        headers: charlieHeaders,
+        data: {
+          environment_id: prodEnv.id,
+          target_type: "SERVICE_CONFIG",
+          target_id: paymentSvc.id,
+          proposed_changes: {
+            config_mutations: [
+              { config_key: "LOG_LEVEL", value_type: "STRING", config_value: "debug" },
+            ],
+          },
+        },
+      }
+    );
+    expect(preElevateRes.status()).toBe(403);
+
     await charliePage.goto(`/projects/${project.id}/access/requests`);
     await charliePage.click('button:has-text("Request Temporary Access")');
     await charliePage.selectOption("#ta-env", prodEnv.id);
     await charliePage.selectOption("#ta-role", "DEVELOPER");
-    await charliePage.fill("#ta-reason", "Investigating urgent PROD payment timeout alert");
+    await charliePage.selectOption("#ta-duration", "15");
+    await charliePage.fill("#ta-reason", "Emergency PROD troubleshooting for incident INC-901");
     await charliePage.locator('[role="dialog"] button[type="submit"]').click();
     await expect(charliePage.locator("text=PENDING").first()).toBeVisible({ timeout: 10000 });
-    await charlieCtx.close();
 
-    // Alice reviews & approves Charlie's temporary access request
+    // Alice approves Charlie's temporary access lease -> live countdown appears -> PROD access succeeds
     await page.goto(`/projects/${project.id}/access/requests`);
     await expect(page.locator("text=PENDING").first()).toBeVisible({ timeout: 10000 });
     await page.click('button:has-text("Approve")');
     await expect(page.locator("text=Expires in ").first()).toBeVisible({ timeout: 10000 });
 
-    // Alice revokes lease immediately
+    const duringElevateRes = await charliePage.request.post(
+      `/api/v1/projects/${project.id}/change-requests/preview-impact`,
+      {
+        headers: charlieHeaders,
+        data: {
+          environment_id: prodEnv.id,
+          target_type: "SERVICE_CONFIG",
+          target_id: paymentSvc.id,
+          proposed_changes: {
+            config_mutations: [
+              { config_key: "LOG_LEVEL", value_type: "STRING", config_value: "debug" },
+            ],
+          },
+        },
+      }
+    );
+    expect(duringElevateRes.status()).toBe(200);
+
+    // Alice immediately revokes the lease -> PROD privilege restored to 403 & audited
     await page.click('button:has-text("Revoke Immediately")');
     await expect(page.locator("text=REVOKED").first()).toBeVisible({ timeout: 10000 });
 
-    // Notifications Inbox & Rules check
-    await page.goto("/notifications");
-    await expect(page.locator("h1")).toContainText("Notification Center");
-    await page.goto("/notifications/rules");
-    await expect(page.locator("h1")).toContainText("Notification Routing Rules");
+    const afterRevokeRes = await charliePage.request.post(
+      `/api/v1/projects/${project.id}/change-requests/preview-impact`,
+      {
+        headers: charlieHeaders,
+        data: {
+          environment_id: prodEnv.id,
+          target_type: "SERVICE_CONFIG",
+          target_id: paymentSvc.id,
+          proposed_changes: {
+            config_mutations: [
+              { config_key: "LOG_LEVEL", value_type: "STRING", config_value: "debug" },
+            ],
+          },
+        },
+      }
+    );
+    expect(afterRevokeRes.status()).toBe(403);
+    await charlieCtx.close();
+
+    // Verify audit ledger recorded revocation & remains cryptographically intact
+    await page.goto("/audit");
+    await expect(page.locator("text=access.revoked").first()).toBeVisible({ timeout: 10000 });
+    await page.click('button:has-text("Verify Hash Chain Integrity")');
+    await expect(page.locator("text=Cryptographic Hash Chain Validated").first()).toBeVisible({
+      timeout: 15000,
+    });
   });
 });

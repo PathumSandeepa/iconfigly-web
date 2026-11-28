@@ -122,6 +122,7 @@ export default function ConfigsPage({
 
       <div className="flex flex-wrap items-center gap-3">
         <Select
+          id="config-service-select"
           value={selectedServiceId}
           onChange={(e) => setSelectedServiceId(e.target.value)}
           className="w-60"
