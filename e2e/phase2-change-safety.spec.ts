@@ -246,7 +246,7 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
 
     await bobPage.goto(rotateChangeUrl);
     await bobPage.click('button:has-text("Approve")');
-    await expect(bobPage.locator("text=APPROVED").first()).toBeVisible({ timeout: 10000 });
+    await expect(bobPage.locator(':text-is("APPROVED")').first()).toBeVisible({ timeout: 10000 });
 
     // Step 6: Alice applies CR #1 -> Secret version increments v1 -> v2, In-App Inbox & Mailpit receive notifications
     await page.reload();
@@ -339,7 +339,7 @@ test.describe("Phase 2 Change Safety, Blast-Radius, Secret Refs, Temporary Acces
     const rollbackUrl = page.url();
     await bobPage.goto(rollbackUrl);
     await bobPage.click('button:has-text("Approve")');
-    await expect(bobPage.locator("text=APPROVED").first()).toBeVisible({ timeout: 10000 });
+    await expect(bobPage.locator(':text-is("APPROVED")').first()).toBeVisible({ timeout: 10000 });
     await bobCtx.close();
 
     await page.reload();

@@ -79,15 +79,18 @@ export function FirstLoginTooltips({ userId }: FirstLoginTooltipsProps) {
   const [rect, setRect] = useState<HighlightRect | null>(null);
 
   useEffect(() => {
-    try {
-      const seen = window.localStorage.getItem(storageKey);
-      if (!seen) {
-        setActive(true);
-        setStepIndex(0);
+    const timer = window.setTimeout(() => {
+      try {
+        const seen = window.localStorage.getItem(storageKey);
+        if (!seen) {
+          setStepIndex(0);
+          setActive(true);
+        }
+      } catch {
+        // Ignore storage failures in restricted contexts
       }
-    } catch {
-      // Ignore storage failures in restricted contexts
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [storageKey]);
 
   useEffect(() => {
@@ -123,12 +126,15 @@ export function FirstLoginTooltips({ userId }: FirstLoginTooltipsProps) {
   }, [active, currentStep]);
 
   useEffect(() => {
-    syncTargetRect();
-    if (!active) return;
+    const frameId = window.requestAnimationFrame(syncTargetRect);
+    if (!active) {
+      return () => window.cancelAnimationFrame(frameId);
+    }
 
     window.addEventListener("resize", syncTargetRect);
     window.addEventListener("scroll", syncTargetRect, true);
     return () => {
+      window.cancelAnimationFrame(frameId);
       window.removeEventListener("resize", syncTargetRect);
       window.removeEventListener("scroll", syncTargetRect, true);
     };
