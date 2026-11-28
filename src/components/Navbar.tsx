@@ -12,6 +12,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { LogOut, Plus, Shield, User, AlertTriangle } from "lucide-react";
 
 export function Navbar() {
@@ -141,6 +142,7 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <ThemeToggle />
 
           <div className="flex items-center gap-2.5 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 rounded-xl">

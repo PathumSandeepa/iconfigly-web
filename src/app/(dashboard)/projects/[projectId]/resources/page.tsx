@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, use } from "react";
+import Link from "next/link";
 import { apiFetch, ApiError } from "@/lib/api";
 import { ResourceEntity, Environment, Team, ResourceType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -225,7 +226,12 @@ export default function ResourcesPage({
                 {resources.map((res) => (
                   <TableRow key={res.id}>
                     <TableCell className="font-semibold text-zinc-900 dark:text-white">
-                      {res.name}
+                      <Link
+                        href={`/projects/${projectId}/resources/${res.id}`}
+                        className="hover:underline underline-offset-4"
+                      >
+                        {res.name}
+                      </Link>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="font-mono">

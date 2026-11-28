@@ -1,14 +1,23 @@
 "use client";
 
-import React, { useEffect, useState, use } from "react";
+import React, { useEffect, useState, use, useCallback } from "react";
 import Link from "next/link";
 import { apiFetch, ApiError } from "@/lib/api";
+import { changeApi, configApi, secretRefApi } from "@/infrastructure/api/phase2";
 import {
   ServiceContextView,
   Environment,
   ResourceEntity,
   ServiceEntity,
+  ConfigItem,
+  SecretRef,
+  ChangeRequest,
 } from "@/lib/types";
+import { ConfigKeyTable } from "@/features/configs/ConfigKeyTable";
+import { ConfigDiffViewer } from "@/features/configs/ConfigDiffViewer";
+import { SecretRefListCard } from "@/features/secretrefs/SecretRefListCard";
+import { RegisterSecretRefModal } from "@/features/secretrefs/RegisterSecretRefModal";
+import { RiskBadge, ChangeStatusBadge } from "@/features/changes/RiskBadge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
@@ -36,6 +45,12 @@ export default function ServiceContextPage({
   const [selectedEnvSlug, setSelectedEnvSlug] = useState<string>("dev");
   const [context, setContext] = useState<ServiceContextView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"OVERVIEW" | "CONFIGS" | "SECRETS" | "CHANGES">("OVERVIEW");
+  const [configItems, setConfigItems] = useState<ConfigItem[]>([]);
+  const [secretRefs, setSecretRefs] = useState<SecretRef[]>([]);
+  const [serviceChanges, setServiceChanges] = useState<ChangeRequest[]>([]);
+  const [diffItem, setDiffItem] = useState<ConfigItem | null>(null);
+  const [showRegisterSecretModal, setShowRegisterSecretModal] = useState(false);
 
   const [availableResources, setAvailableResources] = useState<ResourceEntity[]>([]);
   const [allServices, setAllServices] = useState<ServiceEntity[]>([]);
@@ -71,6 +86,17 @@ export default function ServiceContextPage({
     };
   }, [projectId, selectedEnvSlug]);
 
+  const loadPhase2Tabs = useCallback(async (svcId: string, envId: string) => {
+    const [cfgList, refList, chList] = await Promise.all([
+      configApi.list(projectId, svcId, envId).catch(() => []),
+      secretRefApi.list(projectId, { serviceId: svcId, envId }).catch(() => []),
+      changeApi.list(projectId, { targetId: svcId, envId }).catch(() => []),
+    ]);
+    setConfigItems(Array.isArray(cfgList) ? cfgList : []);
+    setSecretRefs(Array.isArray(refList) ? refList : []);
+    setServiceChanges(Array.isArray(chList) ? chList : []);
+  }, [projectId]);
+
   const fetchContext = async () => {
     if (!selectedEnvSlug) return;
     try {
@@ -88,6 +114,9 @@ export default function ServiceContextPage({
         ]);
         setAvailableResources(Array.isArray(resList) ? resList : []);
         setAllServices(Array.isArray(svcList) ? svcList : []);
+        if (data?.service?.id) {
+          void loadPhase2Tabs(data.service.id, data.environment.id);
+        }
       }
     } catch {
       setContext(null);
@@ -114,6 +143,9 @@ export default function ServiceContextPage({
             if (mounted) {
               setAvailableResources(Array.isArray(resList) ? resList : []);
               setAllServices(Array.isArray(svcList) ? svcList : []);
+              if (data?.service?.id) {
+                void loadPhase2Tabs(data.service.id, data.environment.id);
+              }
             }
           }
         }
@@ -126,7 +158,7 @@ export default function ServiceContextPage({
     return () => {
       mounted = false;
     };
-  }, [projectId, serviceSlug, selectedEnvSlug]);
+  }, [projectId, serviceSlug, selectedEnvSlug, loadPhase2Tabs]);
 
   const handleBindResource = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -285,6 +317,134 @@ export default function ServiceContextPage({
         </div>
       ) : (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700">
+              {(
+                [
+                  { id: "OVERVIEW", label: "Overview" },
+                  { id: "CONFIGS", label: `Config Snapshot (${configItems.length})` },
+                  { id: "SECRETS", label: `Secret Refs (${secretRefs.length})` },
+                  { id: "CHANGES", label: `Change History (${serviceChanges.length})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === tab.id
+                      ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-xs"
+                      : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="outline" className="font-mono">
+                Config v{context.active_config_version ?? 0}
+              </Badge>
+              <Badge variant="secondary" className="font-mono">
+                {context.secret_ref_count ?? 0} Secret Ref(s)
+              </Badge>
+              <Badge
+                variant={(context.pending_changes_count ?? 0) > 0 ? "warning" : "outline"}
+                className="font-mono"
+              >
+                {context.pending_changes_count ?? 0} Pending Change(s)
+              </Badge>
+            </div>
+          </div>
+
+          {activeTab === "CONFIGS" ? (
+            <Card className="rounded-3xl overflow-hidden">
+              <CardHeader className="p-6 pb-4 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-bold">Config Snapshot</CardTitle>
+                  <CardDescription className="text-xs">
+                    Active configuration values for {context.service.name} in {context.environment.name}
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link href={`/projects/${projectId}/configs`}>
+                    <Button variant="outline" size="sm">Open Config Explorer</Button>
+                  </Link>
+                  <Link
+                    href={`/projects/${projectId}/changes/new?target_type=SERVICE_CONFIG&target_id=${context.service.id}&env_id=${context.environment.id}`}
+                  >
+                    <Button size="sm">Propose Config Change</Button>
+                  </Link>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ConfigKeyTable
+                  items={configItems}
+                  loading={false}
+                  onInspectHistory={(item) => setDiffItem(item)}
+                />
+              </CardContent>
+            </Card>
+          ) : activeTab === "SECRETS" ? (
+            <SecretRefListCard
+              projectId={projectId}
+              refs={secretRefs}
+              onOpenRegister={() => setShowRegisterSecretModal(true)}
+            />
+          ) : activeTab === "CHANGES" ? (
+            <Card className="rounded-3xl overflow-hidden">
+              <CardHeader className="p-6 pb-4 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base font-bold">Change History</CardTitle>
+                  <CardDescription className="text-xs">
+                    Change requests targeting {context.service.name} in {context.environment.name}
+                  </CardDescription>
+                </div>
+                <Link
+                  href={`/projects/${projectId}/changes/new?target_type=SERVICE_CONFIG&target_id=${context.service.id}&env_id=${context.environment.id}`}
+                >
+                  <Button size="sm">+ New Change</Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-0">
+                {serviceChanges.length === 0 ? (
+                  <div className="p-10 text-center text-xs text-zinc-500">
+                    No change requests submitted for this service yet.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Risk</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {serviceChanges.map((cr) => (
+                        <TableRow key={cr.id}>
+                          <TableCell className="font-semibold text-xs">{cr.title}</TableCell>
+                          <TableCell><RiskBadge level={cr.risk_level} /></TableCell>
+                          <TableCell><ChangeStatusBadge status={cr.status} /></TableCell>
+                          <TableCell className="text-right">
+                            <Link
+                              href={`/projects/${projectId}/changes/${cr.id}`}
+                              className="text-xs font-semibold hover:underline"
+                            >
+                              Inspect
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Card className="p-5 rounded-3xl">
               <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 block font-mono">
@@ -501,7 +661,29 @@ export default function ServiceContextPage({
               )}
             </CardContent>
           </Card>
+            </div>
+          )}
         </div>
+      )}
+
+      <ConfigDiffViewer
+        open={Boolean(diffItem)}
+        onOpenChange={(next) => {
+          if (!next) setDiffItem(null);
+        }}
+        projectId={projectId}
+        item={diffItem}
+      />
+
+      {context && (
+        <RegisterSecretRefModal
+          open={showRegisterSecretModal}
+          onOpenChange={setShowRegisterSecretModal}
+          projectId={projectId}
+          environmentId={context.environment.id}
+          serviceId={context.service.id}
+          onCreated={() => void loadPhase2Tabs(context.service.id, context.environment.id)}
+        />
       )}
 
       <Dialog
