@@ -4,6 +4,7 @@ import React, { useEffect, useState, use, useCallback } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { changeApi, secretRefApi } from "@/infrastructure/api/phase2";
+import { formatLeaseTTL } from "@/domain/access/break-glass";
 import { Environment, ImpactReport, ResourceEntity, SecretRef } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { SecretRefListCard } from "@/features/secretrefs/SecretRefListCard";
 import { RegisterSecretRefModal } from "@/features/secretrefs/RegisterSecretRefModal";
 import { BlastRadiusImpactCard } from "@/features/changes/BlastRadiusImpactCard";
-import { ArrowLeft, Database, GitPullRequest } from "lucide-react";
+import { ArrowLeft, Database, GitPullRequest, KeyRound } from "lucide-react";
 
 export default function ResourceDetailPage({
   params,
@@ -96,6 +97,7 @@ export default function ResourceDetailPage({
   }, [projectId, resourceId]);
 
   const envObj = environments.find((e) => e.id === resource?.environment_id);
+  const dynamicLeaseRefs = secretRefs.filter((sr) => sr.engine_type === "DATABASE_DYNAMIC");
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -169,6 +171,41 @@ export default function ResourceDetailPage({
             refs={secretRefs}
             onOpenRegister={() => setShowRegisterModal(true)}
           />
+
+          <Card className="rounded-3xl">
+            <CardHeader className="p-6 pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-bold flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
+                <span>Dynamic Lease Policy</span>
+              </CardTitle>
+              <Badge variant={dynamicLeaseRefs.length > 0 ? "success" : "secondary"}>
+                {dynamicLeaseRefs.length > 0 ? "Ephemeral SQL Enabled" : "Static KV Only"}
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-6 pt-0">
+              {dynamicLeaseRefs.length === 0 ? (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  No <span className="font-mono">DATABASE_DYNAMIC</span> secret reference is attached yet. Attach one above with <span className="font-mono">openbao://database/creds/&lt;role&gt;</span> to enable ephemeral JIT database credentials.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2.5">
+                  {dynamicLeaseRefs.map((ref) => (
+                    <div
+                      key={ref.id}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs"
+                    >
+                      <Badge variant="info" className="font-mono text-[10px]">
+                        {ref.dynamic_role_name || "database-role"}
+                      </Badge>
+                      <span className="font-mono text-zinc-500">
+                        Max Lease TTL {formatLeaseTTL(ref.max_lease_ttl_seconds)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <BlastRadiusImpactCard report={impactReport} />
 

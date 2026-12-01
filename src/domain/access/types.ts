@@ -38,6 +38,7 @@ export interface CreateRoleBindingCommand {
 export type AccessRequestStatus = "PENDING" | "ACTIVE" | "REJECTED" | "EXPIRED" | "REVOKED";
 export type TemporaryRoleName = "VIEWER" | "DEVELOPER" | "SERVICE_LEAD";
 export type AccessRequestScopeType = "ENVIRONMENT" | "SERVICE" | "RESOURCE";
+export type PostIncidentStatus = "NOT_REQUIRED" | "PENDING_REVIEW" | "REVIEWED" | "FLAGGED";
 
 export interface AccessRequest {
   id: string;
@@ -56,6 +57,12 @@ export interface AccessRequest {
   reviewed_at?: string | null;
   role_binding_id?: string | null;
   secret_lease_id?: string | null;
+  is_break_glass?: boolean;
+  incident_ticket_id?: string;
+  post_incident_status?: PostIncidentStatus;
+  post_incident_notes?: string;
+  post_incident_reviewed_by?: string | null;
+  post_incident_reviewed_at?: string | null;
   expires_at?: string | null;
   revoked_at?: string | null;
   created_at: string;
@@ -69,6 +76,28 @@ export interface RequestTemporaryAccessCommand {
   requested_role: TemporaryRoleName;
   duration_minutes: number;
   reason: string;
+}
+
+export interface BreakGlassAccessCommand extends RequestTemporaryAccessCommand {
+  incident_ticket_id: string;
+}
+
+export interface PostIncidentReviewCommand {
+  status: "REVIEWED" | "FLAGGED";
+  notes: string;
+}
+
+export interface EphemeralCredentialsDTO {
+  lease_id: string;
+  secret_lease_id: string;
+  username: string;
+  password: string;
+  host: string;
+  port: number;
+  database_name: string;
+  ttl_seconds: number;
+  expires_at: string;
+  connection_command: string;
 }
 
 export interface ReviewAccessCommand {

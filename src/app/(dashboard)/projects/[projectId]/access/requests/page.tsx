@@ -16,9 +16,10 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TempAccessRequestModal } from "@/features/access/TempAccessRequestModal";
+import { BreakGlassModal } from "@/features/access/BreakGlassModal";
 import { AccessRequestTable } from "@/features/access/AccessRequestTable";
 import { LeaseCountdownBadge } from "@/features/access/LeaseCountdownBadge";
-import { ArrowLeft, Clock, Plus } from "lucide-react";
+import { ArrowLeft, Clock, Flame, Plus } from "lucide-react";
 
 export default function TemporaryAccessRequestsPage({
   params,
@@ -34,6 +35,8 @@ export default function TemporaryAccessRequestsPage({
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [showRequestModal, setShowRequestModal] = useState(false);
+  const [showBreakGlassModal, setShowBreakGlassModal] = useState(false);
+  const [activeTab, setActiveTab] = useState<"ALL" | "POST_INCIDENT">("ALL");
 
   const loadAll = useCallback(async () => {
     try {
@@ -59,6 +62,11 @@ export default function TemporaryAccessRequestsPage({
   }, [loadAll]);
 
   const activeLeases = requests.filter((r) => r.status === "ACTIVE");
+  const pendingReviewRequests = requests.filter(
+    (r) => r.is_break_glass && r.post_incident_status === "PENDING_REVIEW"
+  );
+  const breakGlassRequests = requests.filter((r) => r.is_break_glass);
+  const visibleRequests = activeTab === "POST_INCIDENT" ? breakGlassRequests : requests;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -81,13 +89,49 @@ export default function TemporaryAccessRequestsPage({
             <span>Temporary Time-Boxed Access</span>
           </h1>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-            Just-in-time RBAC leases with automatic expiration and peer approval enforcement.
+            Just-in-time RBAC leases, ephemeral SQL credentials, and emergency Break-Glass sessions.
           </p>
         </div>
 
-        <Button onClick={() => setShowRequestModal(true)} className="gap-1.5">
-          <Plus className="w-4 h-4" />
-          <span>Request Temporary Access</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => setShowBreakGlassModal(true)}
+            className="gap-1.5"
+          >
+            <Flame className="w-4 h-4" />
+            <span>Emergency Break-Glass</span>
+          </Button>
+          <Button onClick={() => setShowRequestModal(true)} className="gap-1.5">
+            <Plus className="w-4 h-4" />
+            <span>Request Temporary Access</span>
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === "ALL" ? "default" : "ghost"}
+          onClick={() => setActiveTab("ALL")}
+        >
+          All Requests ({requests.length})
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === "POST_INCIDENT" ? "default" : "ghost"}
+          onClick={() => setActiveTab("POST_INCIDENT")}
+          className="gap-1.5"
+        >
+          <span>Post-Incident Reviews</span>
+          {pendingReviewRequests.length > 0 && (
+            <Badge variant="warning" className="font-mono text-[10px]">
+              {pendingReviewRequests.length} Pending
+            </Badge>
+          )}
         </Button>
       </div>
 
@@ -124,7 +168,7 @@ export default function TemporaryAccessRequestsPage({
           ) : (
             <AccessRequestTable
               projectId={projectId}
-              requests={requests}
+              requests={visibleRequests}
               currentUserId={actor?.user_id || ""}
               environments={environments}
               services={services}
@@ -144,6 +188,16 @@ export default function TemporaryAccessRequestsPage({
         services={services}
         resources={resources}
         onCreated={() => void loadAll()}
+      />
+
+      <BreakGlassModal
+        open={showBreakGlassModal}
+        onOpenChange={setShowBreakGlassModal}
+        projectId={projectId}
+        environments={environments}
+        services={services}
+        resources={resources}
+        onActivated={() => void loadAll()}
       />
     </div>
   );

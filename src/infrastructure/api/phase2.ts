@@ -2,6 +2,8 @@ import { apiFetch } from "@/lib/api";
 import type {
   AccessRequest,
   AccessRequestStatus,
+  AuditLog,
+  BreakGlassAccessCommand,
   ChangeRequest,
   ChangeStatus,
   ConfigItem,
@@ -10,15 +12,22 @@ import type {
   CreateNotificationRuleCommand,
   CreateSecretRefCommand,
   EnvironmentComparisonResult,
+  EphemeralCredentialsDTO,
   ImpactReport,
   InAppNotification,
   InboxResponse,
+  IntegrationsStatus,
+  LeaseStatus,
   NotificationRule,
+  PostIncidentReviewCommand,
+  PostIncidentStatus,
   PreviewImpactCommand,
   RequestTemporaryAccessCommand,
   ResolvedSecretDTO,
   ReviewAccessCommand,
+  SecretLease,
   SecretRef,
+  VerifySecretRefResult,
 } from "@/lib/types";
 
 export const configApi = {
@@ -60,6 +69,21 @@ export const secretRefApi = {
     apiFetch<ResolvedSecretDTO>(`/projects/${projectId}/secret-refs/${secretRefId}/resolve`, {
       method: "POST",
     }),
+  verify: (projectId: string, secretRefId: string) =>
+    apiFetch<VerifySecretRefResult>(`/projects/${projectId}/secret-refs/${secretRefId}/verify`, {
+      method: "POST",
+    }),
+  listLeases: (
+    projectId: string,
+    filters?: { envId?: string; status?: LeaseStatus; accessRequestId?: string }
+  ) => {
+    const params = new URLSearchParams();
+    if (filters?.envId) params.set("env_id", filters.envId);
+    if (filters?.status) params.set("status", filters.status);
+    if (filters?.accessRequestId) params.set("access_request_id", filters.accessRequestId);
+    const qs = params.toString();
+    return apiFetch<SecretLease[]>(`/projects/${projectId}/secret-leases${qs ? `?${qs}` : ""}`);
+  },
 };
 
 export const changeApi = {
@@ -122,10 +146,20 @@ export const changeApi = {
 };
 
 export const accessRequestApi = {
-  list: (projectId: string, filters?: { envId?: string; status?: AccessRequestStatus }) => {
+  list: (
+    projectId: string,
+    filters?: {
+      envId?: string;
+      status?: AccessRequestStatus;
+      postIncidentStatus?: PostIncidentStatus;
+      isBreakGlass?: boolean;
+    }
+  ) => {
     const params = new URLSearchParams();
     if (filters?.envId) params.set("env_id", filters.envId);
     if (filters?.status) params.set("status", filters.status);
+    if (filters?.postIncidentStatus) params.set("post_incident_status", filters.postIncidentStatus);
+    if (filters?.isBreakGlass) params.set("is_break_glass", "true");
     const qs = params.toString();
     return apiFetch<AccessRequest[]>(`/projects/${projectId}/access-requests${qs ? `?${qs}` : ""}`);
   },
@@ -144,6 +178,32 @@ export const accessRequestApi = {
       method: "POST",
       body: JSON.stringify({ reason: reason || "" }),
     }),
+  issueCredentials: (projectId: string, reqId: string) =>
+    apiFetch<EphemeralCredentialsDTO>(
+      `/projects/${projectId}/access-requests/${reqId}/credentials`,
+      {
+        method: "POST",
+      }
+    ),
+  triggerBreakGlass: (projectId: string, cmd: BreakGlassAccessCommand) =>
+    apiFetch<AccessRequest>(`/projects/${projectId}/access-requests/break-glass`, {
+      method: "POST",
+      body: JSON.stringify(cmd),
+    }),
+  getAuditWindow: (projectId: string, reqId: string) =>
+    apiFetch<AuditLog[]>(`/projects/${projectId}/access-requests/${reqId}/audit-window`),
+  submitPostIncidentReview: (projectId: string, reqId: string, cmd: PostIncidentReviewCommand) =>
+    apiFetch<AccessRequest>(
+      `/projects/${projectId}/access-requests/${reqId}/post-incident-review`,
+      {
+        method: "POST",
+        body: JSON.stringify(cmd),
+      }
+    ),
+};
+
+export const integrationsApi = {
+  getStatus: () => apiFetch<IntegrationsStatus>("/integrations/status"),
 };
 
 export const notificationApi = {
