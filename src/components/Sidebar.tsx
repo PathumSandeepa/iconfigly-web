@@ -19,6 +19,7 @@ import {
   GitPullRequest,
   Clock,
   Bell,
+  PlugZap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -150,6 +151,12 @@ export function Sidebar() {
       href: "/settings/tokens",
       icon: KeyRound,
       description: "Create or revoke personal access tokens for CLI and automation.",
+    },
+    {
+      label: "Integrations",
+      href: "/settings/integrations",
+      icon: PlugZap,
+      description: "Inspect OpenBao secret engine connectivity, SMTP health, and active SQL leases.",
     },
   ];
 
