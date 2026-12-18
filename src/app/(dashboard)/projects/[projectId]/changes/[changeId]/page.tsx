@@ -12,6 +12,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RiskBadge, ChangeStatusBadge } from "@/features/changes/RiskBadge";
 import { BlastRadiusImpactCard } from "@/features/changes/BlastRadiusImpactCard";
 import { ApprovalDecisionPanel } from "@/features/changes/ApprovalDecisionPanel";
+import { RolloutProgressBar } from "@/features/telemetry/RolloutProgressBar";
+import { useChangeRollouts } from "@/features/telemetry/useTelemetry";
 import { ArrowLeft, Play, RotateCcw, Send, Ban } from "lucide-react";
 
 export default function ChangeDetailPage({
@@ -25,6 +27,7 @@ export default function ChangeDetailPage({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const rolloutQuery = useChangeRollouts(projectId, changeId, change?.status === "APPLIED");
 
   useEffect(() => {
     let mounted = true;
@@ -168,6 +171,14 @@ export default function ChangeDetailPage({
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
+          )}
+
+          {change.status === "APPLIED" && (
+            <RolloutProgressBar
+              rollouts={rolloutQuery.data || []}
+              isLoading={rolloutQuery.isLoading}
+              onRefresh={() => void rolloutQuery.refetch()}
+            />
           )}
 
           <Card className="rounded-3xl">

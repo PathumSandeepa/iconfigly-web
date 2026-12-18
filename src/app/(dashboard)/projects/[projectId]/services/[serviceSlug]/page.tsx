@@ -3,6 +3,7 @@
 import React, { useEffect, useState, use, useCallback } from "react";
 import Link from "next/link";
 import { apiFetch, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { changeApi, configApi, secretRefApi } from "@/infrastructure/api/phase2";
 import {
   ServiceContextView,
@@ -18,6 +19,9 @@ import { ConfigDiffViewer } from "@/features/configs/ConfigDiffViewer";
 import { SecretRefListCard } from "@/features/secretrefs/SecretRefListCard";
 import { RegisterSecretRefModal } from "@/features/secretrefs/RegisterSecretRefModal";
 import { RiskBadge, ChangeStatusBadge } from "@/features/changes/RiskBadge";
+import { FleetInstanceTable } from "@/features/telemetry/FleetInstanceTable";
+import { SdkQuickStartDrawer } from "@/features/telemetry/SdkQuickStartDrawer";
+import { useServiceFleet } from "@/features/telemetry/useTelemetry";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
@@ -33,7 +37,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Cpu, Database, Plus, Network, ArrowLeft, Trash2 } from "lucide-react";
+import { Cpu, Database, Plus, Network, ArrowLeft, Trash2, Terminal } from "lucide-react";
 
 export default function ServiceContextPage({
   params,
@@ -41,16 +45,24 @@ export default function ServiceContextPage({
   params: Promise<{ projectId: string; serviceSlug: string }>;
 }) {
   const { projectId, serviceSlug } = use(params);
+  const { projects } = useAuth();
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [selectedEnvSlug, setSelectedEnvSlug] = useState<string>("dev");
   const [context, setContext] = useState<ServiceContextView | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"OVERVIEW" | "CONFIGS" | "SECRETS" | "CHANGES">("OVERVIEW");
+  const [activeTab, setActiveTab] = useState<"OVERVIEW" | "CONFIGS" | "SECRETS" | "CHANGES" | "FLEET">("OVERVIEW");
   const [configItems, setConfigItems] = useState<ConfigItem[]>([]);
   const [secretRefs, setSecretRefs] = useState<SecretRef[]>([]);
   const [serviceChanges, setServiceChanges] = useState<ChangeRequest[]>([]);
   const [diffItem, setDiffItem] = useState<ConfigItem | null>(null);
   const [showRegisterSecretModal, setShowRegisterSecretModal] = useState(false);
+  const [showSdkDrawer, setShowSdkDrawer] = useState(false);
+
+  const fleetQuery = useServiceFleet(projectId, serviceSlug, selectedEnvSlug, Boolean(context));
+  const resolvedProjectSlug =
+    fleetQuery.data?.project_slug ||
+    projects.find((p) => p.id === projectId)?.slug ||
+    projectId;
 
   const [availableResources, setAvailableResources] = useState<ResourceEntity[]>([]);
   const [allServices, setAllServices] = useState<ServiceEntity[]>([]);
@@ -290,20 +302,33 @@ export default function ServiceContextPage({
           </p>
         </div>
 
-        <div className="flex items-center p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 self-start md:self-auto overflow-x-auto">
-          {environments.map((env) => (
-            <button
-              key={env.id}
-              onClick={() => setSelectedEnvSlug(env.slug)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
-                selectedEnvSlug === env.slug
-                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-xs"
-                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-              }`}
-            >
-              {env.name}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowSdkDrawer(true)}
+            className="gap-1.5"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span>Connect CLI / SDK</span>
+          </Button>
+
+          <div className="flex items-center p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 overflow-x-auto">
+            {environments.map((env) => (
+              <button
+                key={env.id}
+                onClick={() => setSelectedEnvSlug(env.slug)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                  selectedEnvSlug === env.slug
+                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-xs"
+                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                }`}
+              >
+                {env.name}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -325,6 +350,7 @@ export default function ServiceContextPage({
                   { id: "CONFIGS", label: `Config Snapshot (${configItems.length})` },
                   { id: "SECRETS", label: `Secret Refs (${secretRefs.length})` },
                   { id: "CHANGES", label: `Change History (${serviceChanges.length})` },
+                  { id: "FLEET", label: `Fleet & Drift (${fleetQuery.data?.total_instances ?? 0})` },
                 ] as const
               ).map((tab) => (
                 <button
@@ -391,6 +417,14 @@ export default function ServiceContextPage({
               projectId={projectId}
               refs={secretRefs}
               onOpenRegister={() => setShowRegisterSecretModal(true)}
+            />
+          ) : activeTab === "FLEET" ? (
+            <FleetInstanceTable
+              summary={fleetQuery.data}
+              isLoading={fleetQuery.isLoading}
+              environmentName={context.environment.name}
+              onRefresh={() => void fleetQuery.refetch()}
+              onOpenSdkDrawer={() => setShowSdkDrawer(true)}
             />
           ) : activeTab === "CHANGES" ? (
             <Card className="rounded-3xl overflow-hidden">
@@ -813,6 +847,13 @@ export default function ServiceContextPage({
           </div>
         </form>
       </Dialog>
+      <SdkQuickStartDrawer
+        open={showSdkDrawer}
+        onOpenChange={setShowSdkDrawer}
+        projectSlug={resolvedProjectSlug}
+        serviceSlug={context?.service.slug || serviceSlug}
+        environmentSlug={context?.environment.slug || selectedEnvSlug}
+      />
     </div>
   );
 }

@@ -15,4 +15,5 @@ export * from "@/domain/secretref/types";
 export * from "@/domain/change/types";
 export * from "@/domain/notification/types";
 export * from "@/domain/integrations/types";
+export * from "@/domain/telemetry/types";
 export * from "@/domain/shared/error";
