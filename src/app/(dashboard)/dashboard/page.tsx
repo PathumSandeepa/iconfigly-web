@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { RiskBadge, ChangeStatusBadge } from "@/features/changes/RiskBadge";
 import { LeaseCountdownBadge } from "@/features/access/LeaseCountdownBadge";
+import { useProjectFleetHealth } from "@/features/telemetry/useTelemetry";
 import {
   Table,
   TableHeader,
@@ -29,10 +30,14 @@ import {
   CheckCircle2,
   GitPullRequest,
   Clock,
+  Activity,
+  AlertTriangle,
 } from "lucide-react";
 
 export default function DashboardPage() {
   const { actor, projects, currentProject } = useAuth();
+  const fleetHealthQuery = useProjectFleetHealth(currentProject?.id);
+  const fleetHealth = fleetHealthQuery.data;
   const [teams, setTeams] = useState<Team[]>([]);
   const [services, setServices] = useState<ServiceEntity[]>([]);
   const [resources, setResources] = useState<ResourceEntity[]>([]);
@@ -208,6 +213,97 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      {currentProject && (
+        <Card className="rounded-3xl overflow-hidden">
+          <CardHeader className="p-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                <Activity className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
+                <span>Fleet & Drift Status</span>
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                Live SDK and CLI instance heartbeats across {currentProject.name}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {fleetHealth?.totalInstances ?? 0} Reporting
+              </Badge>
+              <Badge variant="success" className="font-mono text-[10px]">
+                {fleetHealth?.inSyncCount ?? 0} IN_SYNC
+              </Badge>
+              <Badge
+                variant={(fleetHealth?.driftedCount ?? 0) > 0 ? "warning" : "secondary"}
+                className="font-mono text-[10px]"
+              >
+                {fleetHealth?.driftedCount ?? 0} DRIFTED
+              </Badge>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                {fleetHealth?.staleCount ?? 0} STALE
+              </Badge>
+              {(fleetHealth?.stalledRolloutCount ?? 0) > 0 && (
+                <Badge variant="destructive" className="font-mono text-[10px]">
+                  {fleetHealth?.stalledRolloutCount} STALLED ROLLOUT
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-6 pt-0">
+            {fleetHealthQuery.isLoading ? (
+              <div className="p-6 text-center text-xs text-zinc-500 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
+                Scanning service fleet health...
+              </div>
+            ) : !fleetHealth || fleetHealth.alerts.length === 0 ? (
+              <div className="p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {fleetHealth && fleetHealth.totalInstances > 0
+                      ? `All ${fleetHealth.totalInstances} reporting instance(s) are IN_SYNC across environments.`
+                      : "No configuration drift or stalled rollouts detected across active services."}
+                  </span>
+                </span>
+                <Link
+                  href={`/projects/${currentProject.id}/services`}
+                  className="font-semibold text-zinc-900 dark:text-white hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Services</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {fleetHealth.alerts.map((alert) => (
+                  <Link
+                    key={`${alert.serviceId}-${alert.environmentSlug}`}
+                    href={`/projects/${currentProject.id}/services/${alert.serviceSlug}`}
+                    className="flex items-center justify-between p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-400 transition-colors"
+                  >
+                    <div className="min-w-0 pr-3">
+                      <div className="text-xs font-semibold text-zinc-900 dark:text-white flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span className="truncate">{alert.serviceName || alert.serviceSlug}</span>
+                      </div>
+                      <div className="text-[11px] font-mono text-zinc-500 mt-0.5">
+                        env: {alert.environmentSlug} &bull; {alert.totalInstances} instance(s)
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {alert.driftedCount > 0 && (
+                        <Badge variant="warning">{alert.driftedCount} DRIFTED</Badge>
+                      )}
+                      {alert.staleCount > 0 && (
+                        <Badge variant="secondary">{alert.staleCount} STALE</Badge>
+                      )}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div>
         <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-mono mb-4">
