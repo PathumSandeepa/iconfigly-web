@@ -69,7 +69,11 @@ async function proxyRequest(
       }
     });
 
-    const responseBody = await upstreamRes.arrayBuffer();
+    const isNullBodyStatus =
+      upstreamRes.status === 204 ||
+      upstreamRes.status === 205 ||
+      upstreamRes.status === 304;
+    const responseBody = isNullBodyStatus ? null : await upstreamRes.arrayBuffer();
     const response = new NextResponse(responseBody, {
       status: upstreamRes.status,
       headers: responseHeaders,
