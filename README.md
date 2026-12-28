@@ -4,14 +4,14 @@
 
 **Next.js 16 web console for the iconfigly self-hosted developer control plane.**
 
-[![Release](https://img.shields.io/badge/release-v4.0.1-A7F175?style=flat-square&labelColor=0e1318)](https://github.com/PathumSandeepa/iconfigly-web/releases)
+[![Release](https://img.shields.io/badge/release-v4.0.2-A7F175?style=flat-square&labelColor=0e1318)](https://github.com/PathumSandeepa/iconfigly-web/releases)
 [![Next.js](https://img.shields.io/badge/Next.js-16.4-000000?style=flat-square&logo=next.js&logoColor=white&labelColor=0e1318)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3-61DAFB?style=flat-square&logo=react&logoColor=black&labelColor=0e1318)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=0e1318)](https://www.typescriptlang.org/)
 [![Playwright](https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat-square&logo=playwright&logoColor=white&labelColor=0e1318)](https://playwright.dev/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-white?style=flat-square&labelColor=0e1318)](https://opensource.org/licenses/MIT)
 
-[Live Docs](https://pathumsandeepa.github.io/iconfigly-docs/) &middot; [Backend API](https://github.com/PathumSandeepa/iconfigly-api) &middot; [Local Stack](https://github.com/PathumSandeepa/iconfigly-infra) &middot; [Releases](https://github.com/PathumSandeepa/iconfigly-web/releases)
+[Live Docs](https://pathumsandeepa.github.io/iconfigly-docs/) | [Backend API](https://github.com/PathumSandeepa/iconfigly-api) | [Local Stack](https://github.com/PathumSandeepa/iconfigly-infra) | [Releases](https://github.com/PathumSandeepa/iconfigly-web/releases)
 
 </div>
 
@@ -44,7 +44,7 @@
 | UI & Styling | React `19.3.0`, Tailwind CSS `v4`, `class-variance-authority`, `lucide-react` |
 | Data Fetching | TanStack React Query `v5` |
 | Language | TypeScript `5` |
-| Testing | Playwright `1.65` (Phases 1–4 E2E suites) |
+| Testing | Playwright `1.65` (end-to-end browser specs) |
 
 ---
 
@@ -76,13 +76,7 @@ src/
 │   └── api/v1/[...path]/                            # Same-origin BFF proxy to iconfigly-api
 ├── components/                                      # Layout shell, Navbar, Sidebar, ThemeToggle, UI
 └── features/                                        # access, changes, configs, notifications, secretrefs, telemetry
-e2e/
-├── phase1-foundation.spec.ts
-├── phase2-change-safety.spec.ts
-├── phase2-domain.spec.ts
-├── phase3-domain.spec.ts
-├── phase3-openbao-leases.spec.ts
-└── phase4-rollout-and-drift.spec.ts
+e2e/                                                 # Playwright end-to-end test specs
 ```
 
 ---
@@ -127,11 +121,10 @@ API_URL=http://localhost:8080 npm run dev
 | `npm run typecheck` | Run TypeScript type check (`tsc --noEmit`) |
 | `npm test` | Run all Playwright E2E specs |
 
-Run individual Playwright specs inside Docker:
+Run checks inside Docker:
 
 ```bash
-docker exec -it iconfigly-web npx playwright test e2e/phase3-openbao-leases.spec.ts
-docker exec -it iconfigly-web npx playwright test e2e/phase4-rollout-and-drift.spec.ts
+docker exec -it iconfigly-web npx playwright test
 docker exec -it iconfigly-web npm run lint
 docker exec -it iconfigly-web npm run typecheck
 ```
@@ -149,6 +142,17 @@ docker exec -it iconfigly-web npm run typecheck
 
 ---
 
+## CLI & SDK Clients
+
+The Service Context view includes a quick-start drawer with copy-ready snippets for these clients:
+
+- **[`iconfigly-cli`](https://github.com/PathumSandeepa/iconfigly-cli)**: Terminal tool (`iconfigly` / `icfg`) that runs local processes with configs and OpenBao secrets injected strictly in memory (no `.env` files on disk), diffs environments, inspects service context, and launches `psql` with ephemeral credentials.
+- **[`iconfigly-sdk-js`](https://github.com/PathumSandeepa/iconfigly-sdk-js)**: Zero-dependency Node.js and TypeScript SDK (`@iconfigly/sdk`) providing synchronous typed getters, conditional `ETag` polling, private `#bundle` secret storage, update/drift events, and clean shutdown deregistration.
+- **[`iconfigly-sdk-go`](https://github.com/PathumSandeepa/iconfigly-sdk-go)**: Zero-dependency Go SDK using `atomic.Pointer` for lock-free reads, `If-None-Match` ETag caching, jittered heartbeats, and `Close(ctx)` deregistration.
+- **[`iconfigly-sdk-ja`](https://github.com/PathumSandeepa/iconfigly-sdk-ja)**: Java 21 client and Spring Boot 3.4 starter that injects iconfigly bundles into Spring's `Environment` before bean initialization and normalizes keys for `@Value` and `@ConfigurationProperties`.
+
+---
+
 ## Versioning & Releases
 
 Releases follow SemVer (`v*` tags) propagated from `iconfigly-infra`. `.github/workflows/release.yml` verifies the build, publishes images to GHCR, and creates a GitHub Release.
@@ -159,15 +163,15 @@ Releases follow SemVer (`v*` tags) propagated from `iconfigly-infra`. `.github/w
 
 | Repository | Role |
 | :--- | :--- |
-| [**iconfigly-web**](https://github.com/PathumSandeepa/iconfigly-web) | Next.js 16 web console *(this repo)* |
+| [**iconfigly-web**](https://github.com/PathumSandeepa/iconfigly-web) | Next.js 16 web console (this repo) |
 | [iconfigly-api](https://github.com/PathumSandeepa/iconfigly-api) | Go 1.27 modular monolith control-plane API |
 | [iconfigly-infra](https://github.com/PathumSandeepa/iconfigly-infra) | Docker Compose stack, OpenBao bootstrap & release orchestration |
-| [iconfigly-docs](https://github.com/PathumSandeepa/iconfigly-docs) | Marketing site, docs & 9-phase engineering blueprints |
+| [iconfigly-docs](https://github.com/PathumSandeepa/iconfigly-docs) | Marketing site, docs & engineering blueprints |
 | [iconfigly-cli](https://github.com/PathumSandeepa/iconfigly-cli) | Cross-platform Go CLI (`iconfigly run` zero-disk injection) |
 | [iconfigly-sdk-js](https://github.com/PathumSandeepa/iconfigly-sdk-js) | Zero-dependency Node.js / TypeScript SDK (`@iconfigly/sdk`) |
 | [iconfigly-sdk-go](https://github.com/PathumSandeepa/iconfigly-sdk-go) | Zero-dependency Go SDK (`atomic.Pointer` snapshots) |
 | [iconfigly-sdk-ja](https://github.com/PathumSandeepa/iconfigly-sdk-ja) | Java 21 client & Spring Boot 3.4 Starter SDK |
-| [iconfigly-operator](https://github.com/PathumSandeepa/iconfigly-operator) | Kubernetes Operator (Phase 5) |
+| [iconfigly-operator](https://github.com/PathumSandeepa/iconfigly-operator) | Kubernetes Operator for `ServiceConfigBinding` CRDs |
 
 ---
 
